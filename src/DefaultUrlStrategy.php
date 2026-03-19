@@ -33,7 +33,7 @@ class DefaultUrlStrategy implements UrlStrategy
      */
     protected function idnToAscii(string $host): string
     {
-        if (str_contains($host, '--')) {
+        if (!preg_match('/[^\x00-\x7F]/', $host)) {
             return $host;
         }
         return \idn_to_ascii($host) ?: $host;
@@ -69,7 +69,19 @@ class DefaultUrlStrategy implements UrlStrategy
         if (empty($items)) {
             return '';
         }
-        return $suffix ? implode('/', $items) . $suffix : implode('/', $items);
+
+        $encodedItems = array_map(
+            static fn(mixed $item): string => rawurlencode((string)$item),
+            $items
+        );
+
+        $path = implode($separator, $encodedItems);
+
+        if ($suffix === null) {
+            return $path;
+        }
+
+        return $path . rawurlencode($suffix);
     }
 
     /**
@@ -88,7 +100,7 @@ class DefaultUrlStrategy implements UrlStrategy
         $queryString = (string)$query;
         $result = !empty($pathString) ? $pathString : '';
         $result .= !empty($queryString) ? '?' . $queryString : '';
-        $result .= !empty($items[Url::FRAGMENT]) ? '#' . $items[Url::FRAGMENT] : '';
+        $result .= !empty($items[Url::FRAGMENT]) ? '#' . rawurlencode((string)$items[Url::FRAGMENT]) : '';
         return $result;
     }
 

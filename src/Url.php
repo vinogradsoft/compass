@@ -171,7 +171,7 @@ class Url extends AbstractPath
     public function setSource(string $source): void
     {
         $this->resetState();
-        $this->parse(rawurldecode(rtrim($source, $this->getSeparator())));
+        $this->parse(rtrim($source, $this->getSeparator()));
         $this->updateSource();
     }
 
@@ -241,7 +241,7 @@ class Url extends AbstractPath
         }
 
         if (isset($data['path'])) {
-            $this->path->setSource($data['path']);
+            $this->path->setAll($this->decodePathItems($data['path']));
             $this->relativeUrlState &= ~self::PATH_STATE;
         }
 
@@ -258,6 +258,20 @@ class Url extends AbstractPath
         if (!isset($data['host']) && !isset($data['scheme'])) {
             throw new InvalidUrlException(sprintf('Valid url or part of it is expected. $source - %s', $source));
         }
+    }
+
+    /**
+     * Decode each path segment independently so encoded delimiters remain data,
+     * not new URL structure, when the path is re-serialized later.
+     *
+     * @return array<int, string>
+     */
+    private function decodePathItems(string $path): array
+    {
+        return array_map(
+            static fn(string $segment): string => rawurldecode($segment),
+            explode($this->getSeparator(), $path)
+        );
     }
 
     /**
@@ -566,6 +580,77 @@ class Url extends AbstractPath
         if (empty($this->items[self::HOST]) && !empty($this->items[self::SCHEME])
             || !empty($this->items[self::HOST]) && empty($this->items[self::SCHEME])) {
             throw new InvalidUrlException('Incorrect parameters for forming url');
+        }
+
+        if (!empty($this->items[self::SCHEME])) {
+            $this->assertValidScheme($this->items[self::SCHEME]);
+        }
+
+        if (!empty($this->items[self::HOST])) {
+            $this->assertValidHost($this->items[self::HOST]);
+        }
+
+        if (!empty($this->items[self::PORT])) {
+            $this->assertValidPort((string)$this->items[self::PORT]);
+        }
+    }
+
+    private function assertValidScheme(string $scheme): void
+    {
+        if (!preg_match('/^[A-Za-z][A-Za-z0-9+\-.]*$/', $scheme)) {
+            throw new InvalidUrlException('Invalid scheme value.');
+        }
+    }
+
+    private function assertValidHost(string $host): void
+    {
+        if (preg_match('/[\x00-\x1F\x7F\s\/\?#@]/u', $host)) {
+            throw new InvalidUrlException('Invalid host value.');
+        }
+
+        if (str_starts_with($host, '[') || str_ends_with($host, ']')) {
+            if (
+                !str_starts_with($host, '[')
+                || !str_ends_with($host, ']')
+                || filter_var(substr($host, 1, -1), FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false
+            ) {
+                throw new InvalidUrlException('Invalid host value.');
+            }
+            return;
+        }
+
+        if (str_contains($host, ':')) {
+            throw new InvalidUrlException('Invalid host value.');
+        }
+
+        if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
+            return;
+        }
+
+        $asciiHost = preg_match('/[^\x00-\x7F]/u', $host) ? \idn_to_ascii($host) : $host;
+
+        if (!is_string($asciiHost) || $asciiHost === '') {
+            throw new InvalidUrlException('Invalid host value.');
+        }
+
+        if (!preg_match(
+            '/^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:\.(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?))*$/',
+            $asciiHost
+        )) {
+            throw new InvalidUrlException('Invalid host value.');
+        }
+    }
+
+    private function assertValidPort(string $port): void
+    {
+        if (!ctype_digit($port)) {
+            throw new InvalidUrlException('Invalid port value.');
+        }
+
+        $portNumber = (int)$port;
+
+        if ($portNumber < 1 || $portNumber > 65535) {
+            throw new InvalidUrlException('Invalid port value.');
         }
     }
 

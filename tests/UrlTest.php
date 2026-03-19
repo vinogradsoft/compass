@@ -8,6 +8,7 @@ use Test\Cases\Dummy\ReferralUrlStrategy;
 use Compass\DefaultUrlStrategy;
 use Compass\Exception\InvalidUrlException;
 use Compass\Url;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class UrlTest extends TestCase
@@ -124,9 +125,7 @@ class UrlTest extends TestCase
         return $property->getValue($object);
     }
 
-    /**
-     * @dataProvider getDataSetSource
-     */
+    #[DataProvider('getDataSetSource')]
     public function testSetSource(
         $source,
         $scheme,
@@ -160,19 +159,17 @@ class UrlTest extends TestCase
         self::assertEquals($relativeUrl, $url->getRelativeUrl());
     }
 
-    public function getDataSetSource()
+    public static function getDataSetSource(): array
     {
-        return $this->getData('setSource');
+        return self::getData('setSource');
     }
 
-    private function getData(string $name)
+    private static function getData(string $name): array
     {
         return include __DIR__ . '/data/' . $name . '.php';
     }
 
-    /**
-     * @dataProvider  getDataSetSourceInvalid
-     */
+    #[DataProvider('getDataSetSourceInvalid')]
     public function testSetSourceInvalid($source)
     {
         $this->expectException(InvalidUrlException::class);
@@ -180,9 +177,9 @@ class UrlTest extends TestCase
         $url->setSource($source);
     }
 
-    public function getDataSetSourceInvalid()
+    public static function getDataSetSourceInvalid(): array
     {
-        return $this->getData('setSourceInvalid');
+        return self::getData('setSourceInvalid');
     }
 
     public function testReset()
@@ -304,9 +301,96 @@ class UrlTest extends TestCase
         self::assertEquals('http://vinograd.soft/path/to/resource', $url->getSource());
     }
 
-    /**
-     * @dataProvider getDataGetAuthority
-     */
+    public function testSetSourcePreservesEncodedReservedPathCharacters()
+    {
+        $url = new Url('https://example.com/a%3Fb%23c');
+
+        self::assertEquals('/a%3Fb%23c', $url->getPath());
+        self::assertEmpty($url->getQuery());
+        self::assertEmpty($url->getFragment());
+        self::assertEquals('https://example.com/a%3Fb%23c', $url->getSource());
+    }
+
+    public function testSetPathEncodesReservedCharacters()
+    {
+        $url = new Url('https://example.com');
+        $url->setPath('path?to#resource');
+
+        self::assertEquals('path%3Fto%23resource', $url->getPath());
+
+        $url->updateSource();
+
+        self::assertEquals('https://example.com/path%3Fto%23resource', $url->getSource());
+    }
+
+    public function testSetConversionIdnToAsciiWithUnicodeHostContainingDoubleHyphen()
+    {
+        $url = new Url('https://тест--пример.рф/path', true);
+
+        self::assertEquals('https://xn-----mlccoytidcjc.xn--p1ai/path', $url->getSource());
+
+        $url->updateSource();
+
+        self::assertEquals('https://xn-----mlccoytidcjc.xn--p1ai/path', $url->getSource());
+    }
+
+    public function testSetSuffixEncodesReservedCharacters()
+    {
+        $url = new Url('https://example.com/path');
+        $url->setSuffix('?query=1#fragment');
+        $url->updateSource();
+
+        self::assertEquals('https://example.com/path%3Fquery%3D1%23fragment', $url->getSource());
+    }
+
+    public function testSetFragmentEncodesReservedCharacters()
+    {
+        $url = new Url('https://example.com/path');
+        $url->setFragment("fragment?next=1#tail\r\nHeader: value");
+        $url->updateSource();
+
+        self::assertEquals(
+            'https://example.com/path#fragment%3Fnext%3D1%23tail%0D%0AHeader%3A%20value',
+            $url->getSource()
+        );
+    }
+
+    public function testSetSourceReEncodesFragmentControlCharacters()
+    {
+        $url = new Url('https://example.com/#fragment%0D%0AHeader%3A%20value');
+
+        self::assertEquals("fragment\r\nHeader: value", $url->getFragment());
+        self::assertEquals('https://example.com/#fragment%0D%0AHeader%3A%20value', $url->getSource());
+    }
+
+    #[DataProvider('getDataInvalidUrlComponents')]
+    public function testInvalidUrlComponents(string $scheme, string $host, string $port)
+    {
+        $this->expectException(InvalidUrlException::class);
+
+        $url = Url::createBlank();
+        $url->setScheme($scheme);
+        $url->setHost($host);
+        if ($port !== '') {
+            $url->setPort($port);
+        }
+        $url->updateSource();
+    }
+
+    public static function getDataInvalidUrlComponents(): array
+    {
+        return [
+            ['https://evil', 'example.com', ''],
+            ['https', 'example.com?x=1', ''],
+            ['https', 'example.com#fragment', ''],
+            ['https', 'example.com@evil.test', ''],
+            ['https', 'example.com/path', ''],
+            ['https', 'example.com', '80/path'],
+            ['https', 'example.com', '99999'],
+        ];
+    }
+
+    #[DataProvider('getDataGetAuthority')]
     public function testGetAuthority(bool $idn, string $host, string $port, string $user, string $password, $expected)
     {
         $url = Url::createBlank($idn);
@@ -319,14 +403,12 @@ class UrlTest extends TestCase
         self::assertEquals($expected, $url->getAuthority());
     }
 
-    public function getDataGetAuthority()
+    public static function getDataGetAuthority(): array
     {
-        return $this->getData('getAuthority');
+        return self::getData('getAuthority');
     }
 
-    /**
-     * @dataProvider getDataGetAuthorityInvalid
-     */
+    #[DataProvider('getDataGetAuthorityInvalid')]
     public function testGetAuthorityInvalidWithMethod(string $port, string $user, string $password)
     {
         $this->expectException(InvalidUrlException::class);
@@ -338,14 +420,12 @@ class UrlTest extends TestCase
         $url->updateSource();
     }
 
-    public function getDataGetAuthorityInvalid()
+    public static function getDataGetAuthorityInvalid(): array
     {
-        return $this->getData('getAuthorityInvalid');
+        return self::getData('getAuthorityInvalid');
     }
 
-    /**
-     * @dataProvider getDataGetAuthorityInvalidSource
-     */
+    #[DataProvider('getDataGetAuthorityInvalidSource')]
     public function testGetAuthorityInvalidWithSource(string $source)
     {
         $this->expectException(InvalidUrlException::class);
@@ -353,9 +433,9 @@ class UrlTest extends TestCase
         $url->setSource($source);
     }
 
-    public function getDataGetAuthorityInvalidSource()
+    public static function getDataGetAuthorityInvalidSource(): array
     {
-        return $this->getData('getAuthorityInvalidSource');
+        return self::getData('getAuthorityInvalidSource');
     }
 
     public function testSetQuery()
@@ -510,9 +590,7 @@ class UrlTest extends TestCase
             $url->getSource());
     }
 
-    /**
-     * @dataProvider getDataInvalidUpdateSource
-     */
+    #[DataProvider('getDataInvalidUpdateSource')]
     public function testInvalidUpdateSource(string $scheme, string $user, string $password, string $host, string $port)
     {
         $this->expectException(InvalidUrlException::class);
@@ -525,9 +603,9 @@ class UrlTest extends TestCase
         $url->updateSource();
     }
 
-    public function getDataInvalidUpdateSource()
+    public static function getDataInvalidUpdateSource(): array
     {
-        return $this->getData('invalidUpdateSource');
+        return self::getData('invalidUpdateSource');
     }
 
     public function testSetAll()

@@ -4,16 +4,15 @@ declare(strict_types=1);
 namespace Test;
 
 use Compass\DefaultUrlStrategy;
-use PHPUnit\Framework\TestCase;
-use Compass\Url;
 use Compass\Path;
 use Compass\Query;
+use Compass\Url;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
 
 class DefaultUrlStrategyTest extends TestCase
 {
-    /**
-     * @dataProvider getItems
-     */
+    #[DataProvider('getItems')]
     public function testUpdateAuthority(array $items, string $expected, bool $idn)
     {
         $updateStrategy = new DefaultUrlStrategy();
@@ -22,7 +21,7 @@ class DefaultUrlStrategyTest extends TestCase
         self::assertEquals($expected, $result);
     }
 
-    public function getItems(): array
+    public static function getItems(): array
     {
         return [
             [[], '', false],
@@ -81,9 +80,7 @@ class DefaultUrlStrategyTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider getDataBaseUrl
-     */
+    #[DataProvider('getDataBaseUrl')]
     public function testUpdateBaseUrl(array $items, string $authority, string $expected)
     {
         $result = (new DefaultUrlStrategy())->updateBaseUrl($items, $authority, true);
@@ -93,7 +90,7 @@ class DefaultUrlStrategyTest extends TestCase
     /**
      * @return array[]
      */
-    public function getDataBaseUrl(): array
+    public static function getDataBaseUrl(): array
     {
         return [
             [[], '', ''],
@@ -104,9 +101,7 @@ class DefaultUrlStrategyTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider getDataRelativeUrl
-     */
+    #[DataProvider('getDataRelativeUrl')]
     public function testUpdateRelativeUrl(array $items, string $pathString, string $queryString, string $expected)
     {
         $updateStrategy = new DefaultUrlStrategy();
@@ -124,7 +119,7 @@ class DefaultUrlStrategyTest extends TestCase
         self::assertEquals($expected, $result);
     }
 
-    public function getDataRelativeUrl(): array
+    public static function getDataRelativeUrl(): array
     {
         return [
             [[], '', '', ''],
@@ -132,12 +127,11 @@ class DefaultUrlStrategyTest extends TestCase
             [[Url::FRAGMENT => 'fragment'], '/', '', '#fragment'],
             [[Url::FRAGMENT => 'fragment'], '/path/to/resource', 'key=value&key2=value2', '/path/to/resource?key=value&key2=value2#fragment'],
             [[Url::FRAGMENT => 'fragment'], '/path/to/resource', '', '/path/to/resource#fragment'],
+            [[Url::FRAGMENT => 'fragment?next=1#tail'], '/path/to/resource', '', '/path/to/resource#fragment%3Fnext%3D1%23tail'],
         ];
     }
 
-    /**
-     * @dataProvider getDataAbsoluteUrl
-     */
+    #[DataProvider('getDataAbsoluteUrl')]
     public function testUpdateAbsoluteUrl(string $baseUrl, string $relativeUrl, string $expected)
     {
         $updateStrategy = new DefaultUrlStrategy();
@@ -156,7 +150,7 @@ class DefaultUrlStrategyTest extends TestCase
         self::assertEquals($expected, $result);
     }
 
-    public function getDataAbsoluteUrl(): array
+    public static function getDataAbsoluteUrl(): array
     {
         return [
             ['', '', ''],
@@ -167,9 +161,7 @@ class DefaultUrlStrategyTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider getDataUpdatePath
-     */
+    #[DataProvider('getDataUpdatePath')]
     public function testUpdatePath(array $items, ?string $suffix, string $expected)
     {
         $updateStrategy = new DefaultUrlStrategy();
@@ -177,7 +169,7 @@ class DefaultUrlStrategyTest extends TestCase
         self::assertEquals($expected, $result);
     }
 
-    public function getDataUpdatePath(): array
+    public static function getDataUpdatePath(): array
     {
         return [
             [[], null, ''],
@@ -185,7 +177,9 @@ class DefaultUrlStrategyTest extends TestCase
             [['', 'path', 'to', 'resource'], null, '/path/to/resource'],
             [['', 'path', 'to', 'resource'], '.json', '/path/to/resource.json'],
             [['path', 'to', 'resource'], '.json', 'path/to/resource.json'],
-            [['path/to/resource'], '.json', 'path/to/resource.json'],
+            [['path/to/resource'], '.json', 'path%2Fto%2Fresource.json'],
+            [['path?to#resource'], '.json', 'path%3Fto%23resource.json'],
+            [['path'], '?query=1#fragment', 'path%3Fquery%3D1%23fragment'],
             [['path'], '.json', 'path.json'],
         ];
     }
