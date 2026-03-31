@@ -6,6 +6,7 @@ namespace Compass;
 class DefaultQueryStrategy implements QueryStrategy
 {
     /**
+     * @param array<string, mixed> $items
      * @inheritDoc
      */
     public function updateQuery(array $items): string

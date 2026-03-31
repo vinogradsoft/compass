@@ -45,7 +45,7 @@ Compass может быть использован в различных PHP-п�
 php composer require vinogradsoft/compass "^1.0"
 ```
 
-Требуется PHP 8.0 или новее.
+Требуется PHP 8.4 или новее.
 
 ## Компонент URL
 
@@ -398,6 +398,10 @@ echo '<br>', $path->getLast(); # file.v
 ## Тестировать
 
 ``` php composer tests ```
+
+## Статический анализ
+
+``` php composer phpstan ```
 
 ## Содействие
 

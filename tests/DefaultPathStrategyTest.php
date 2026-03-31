@@ -4,13 +4,12 @@ declare(strict_types=1);
 namespace Test;
 
 use Compass\DefaultPathStrategy;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class DefaultPathStrategyTest extends TestCase
 {
-    /**
-     * @dataProvider getData
-     */
+    #[DataProvider('getData')]
     public function testUpdatePath(array $items, ?string $suffix, $expected)
     {
         $strategy = new DefaultPathStrategy();
@@ -18,7 +17,7 @@ class DefaultPathStrategyTest extends TestCase
         self::assertEquals($expected, $path);
     }
 
-    public function getData(): array
+    public static function getData(): array
     {
         return [
             [[], null, ''],

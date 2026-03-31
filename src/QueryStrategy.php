@@ -5,9 +5,8 @@ namespace Compass;
 
 interface QueryStrategy
 {
-
     /**
-     * @param array $items
+     * @param array<string, mixed> $items
      * @return string
      */
     public function updateQuery(array $items): string;

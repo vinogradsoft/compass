@@ -5,8 +5,8 @@ namespace Compass;
 
 class DefaultUrlStrategy implements UrlStrategy
 {
-
     /**
+     * @param array<string, string> $items
      * @inheritDoc
      */
     public function updateAuthority(array $items, bool $idn): string
@@ -40,6 +40,7 @@ class DefaultUrlStrategy implements UrlStrategy
     }
 
     /**
+     * @param array<string, string> $items
      * @inheritDoc
      */
     public function updateBaseUrl(array $items, string $authority, bool $idn): string
@@ -54,6 +55,7 @@ class DefaultUrlStrategy implements UrlStrategy
     }
 
     /**
+     * @param array<string, mixed> $items
      * @inheritDoc
      */
     public function updateQuery(array $items): string
@@ -62,6 +64,7 @@ class DefaultUrlStrategy implements UrlStrategy
     }
 
     /**
+     * @param array<int, string> $items
      * @inheritDoc
      */
     public function updatePath(array $items, string $separator, ?string $suffix = null): string
@@ -85,6 +88,7 @@ class DefaultUrlStrategy implements UrlStrategy
     }
 
     /**
+     * @param array<string, string> $items
      * @inheritDoc
      */
     public function updateRelativeUrl(
@@ -105,6 +109,7 @@ class DefaultUrlStrategy implements UrlStrategy
     }
 
     /**
+     * @param array<string, string> $items
      * @inheritDoc
      */
     public function updateAbsoluteUrl(
@@ -124,6 +129,9 @@ class DefaultUrlStrategy implements UrlStrategy
     }
 
     /**
+     * @param array<string, string> $items
+     * @param array<int, string> $pathItems
+     * @param array<string, mixed> $queryItems
      * @inheritDoc
      */
     public function forceUnlockMethod(

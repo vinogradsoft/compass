@@ -5,8 +5,9 @@ namespace Test;
 
 use Test\Cases\Dummy\DummyUrlStrategy;
 use Compass\DefaultQueryStrategy;
-use Compass\UrlStrategy;
 use Compass\Query;
+use Compass\UrlStrategy;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class UrlQueryTest extends TestCase
@@ -28,9 +29,7 @@ class UrlQueryTest extends TestCase
         self::assertEquals('&', $query->getSeparator());
     }
 
-    /**
-     * @dataProvider getData
-     */
+    #[DataProvider('getData')]
     public function testSetParam(string $source, $key, $newValue, $expected)
     {
         $updateStrategy = new DummyUrlStrategy();
@@ -42,7 +41,7 @@ class UrlQueryTest extends TestCase
         self::assertEquals($expected, $query->getSource());
     }
 
-    public function getData()
+    public static function getData(): array
     {
         return [
             ['key=value&key2=value2', 'key2', 'new value', 'key=value&key2=new+value'],
@@ -66,8 +65,8 @@ class UrlQueryTest extends TestCase
 
     public function testSetUpdateStrategy()
     {
-        $updateStrategy = $this->getMockForAbstractClass(UrlStrategy::class);
-        $updateStrategy2 = $this->getMockForAbstractClass(UrlStrategy::class);
+        $updateStrategy = $this->createMock(UrlStrategy::class);
+        $updateStrategy2 = $this->createMock(UrlStrategy::class);
         $urlQuery = new Query('', $updateStrategy);
         $reflection = new \ReflectionObject($urlQuery);
         $property = $reflection->getProperty('strategy');
@@ -83,16 +82,14 @@ class UrlQueryTest extends TestCase
 
     public function testEqualsStrategy()
     {
-        $updateStrategy = $this->getMockForAbstractClass(UrlStrategy::class);
-        $updateStrategy2 = $this->getMockForAbstractClass(UrlStrategy::class);
+        $updateStrategy = $this->createMock(UrlStrategy::class);
+        $updateStrategy2 = $this->createMock(UrlStrategy::class);
         $urlQuery = new Query('', $updateStrategy);
         self::assertFalse($urlQuery->equalsStrategy($updateStrategy2));
         self::assertTrue($urlQuery->equalsStrategy($updateStrategy));
     }
 
-    /**
-     * @dataProvider getDataByGetValueByName
-     */
+    #[DataProvider('getDataByGetValueByName')]
     public function testGetValueByName(string $source, string $key, $expected)
     {
         $updateStrategy = new DummyUrlStrategy();
@@ -109,7 +106,7 @@ class UrlQueryTest extends TestCase
         self::assertEmpty($value);
     }
 
-    public function getDataByGetValueByName()
+    public static function getDataByGetValueByName(): array
     {
         return [
             ['key=value&key2=value2', 'key', 'value'],

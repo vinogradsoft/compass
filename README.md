@@ -41,7 +41,7 @@ To install with composer:
 php composer require vinogradsoft/compass "^1.0"
 ```
 
-Requires PHP 8.0 or newer.
+Requires PHP 8.4 or newer.
 
 ## URL Component
 
@@ -393,6 +393,10 @@ echo '<br>', $path->getLast(); # file.v
 ## Testing
 
 ``` php composer tests ```
+
+## Static Analysis
+
+``` php composer phpstan ```
 
 ## Contributing
 

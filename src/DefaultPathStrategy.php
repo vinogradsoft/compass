@@ -6,6 +6,7 @@ namespace Compass;
 class DefaultPathStrategy implements PathStrategy
 {
     /**
+     * @param array<int, string> $items
      * @inheritDoc
      */
     public function updatePath(array $items, string $separator, ?string $suffix = null): string

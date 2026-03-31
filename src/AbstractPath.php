@@ -8,7 +8,7 @@ abstract class AbstractPath implements \Stringable
     /** @var string */
     protected string $source;
 
-    /** @var array */
+    /** @var array<int|string, mixed> */
     protected array $items;
 
     /**
@@ -23,7 +23,7 @@ abstract class AbstractPath implements \Stringable
     /**
      * @param string $source
      */
-    abstract protected function parse(string $source);
+    abstract protected function parse(string $source): void;
 
     /**
      * @return string
@@ -53,17 +53,13 @@ abstract class AbstractPath implements \Stringable
      */
     abstract public function setSource(string $source): void;
 
-    /**
-     * @return array
-     */
+    /** @return array<int|string, mixed> */
     public function getAll(): array
     {
         return $this->items;
     }
 
-    /**
-     * @param array $items
-     */
+    /** @param array<int|string, mixed> $items */
     abstract public function setAll(array $items): void;
 
     /**

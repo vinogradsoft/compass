@@ -10,30 +10,30 @@ class Url extends AbstractPath
     /**
      * reserved array indices
      */
-    const SCHEME = ':scheme';
-    const USER = ':user';
-    const PASSWORD = ':password';
-    const HOST = ':host';
-    const PORT = ':port';
-    const FRAGMENT = '#';
-    const PATH = ':path';
-    const QUERY = '?';
-    const SUFFIX = ':suffix';
+    public const string SCHEME = ':scheme';
+    public const string USER = ':user';
+    public const string PASSWORD = ':password';
+    public const string HOST = ':host';
+    public const string PORT = ':port';
+    public const string FRAGMENT = '#';
+    public const string PATH = ':path';
+    public const string QUERY = '?';
+    public const string SUFFIX = ':suffix';
 
     /**
      * state keys
      */
-    const USER_STATE = 1 << 0;
-    const PASSWORD_STATE = 1 << 1;
-    const HOST_STATE = 1 << 2;
-    const PORT_STATE = 1 << 3;
+    public const int USER_STATE = 1 << 0;
+    public const int PASSWORD_STATE = 1 << 1;
+    public const int HOST_STATE = 1 << 2;
+    public const int PORT_STATE = 1 << 3;
 
-    const PATH_STATE = 1 << 0;
-    const QUERY_STATE = 1 << 1;
-    const FRAGMENT_STATE = 1 << 2;
+    public const int PATH_STATE = 1 << 0;
+    public const int QUERY_STATE = 1 << 1;
+    public const int FRAGMENT_STATE = 1 << 2;
 
-    const AUTHORITY_WHOLE = self::USER_STATE | self::PASSWORD_STATE | self::HOST_STATE | self::PORT_STATE;
-    const RELATIVE_URL_WHOLE = self::PATH_STATE | self::QUERY_STATE | self::FRAGMENT_STATE;
+    public const int AUTHORITY_WHOLE = self::USER_STATE | self::PASSWORD_STATE | self::HOST_STATE | self::PORT_STATE;
+    public const int RELATIVE_URL_WHOLE = self::PATH_STATE | self::QUERY_STATE | self::FRAGMENT_STATE;
 
     /**
      * current states
@@ -91,10 +91,12 @@ class Url extends AbstractPath
      */
     public static function createBlank(bool $isIdnToAscii = false, ?UrlStrategy $updateStrategy = null): static
     {
-        static $prototype;
-        if ($prototype === null) {
-            $class = Url::class;
-            /** @var Url $prototype */
+        /** @var static|null $prototype */
+        static $prototype = null;
+
+        if (!$prototype instanceof static) {
+            $class = static::class;
+            /** @var static $prototype */
             $prototype = unserialize(sprintf('O:%d:"%s":0:{}', \strlen($class), $class));
             $prototype->source = '';
             $prototype->baseUrl = '';
@@ -102,7 +104,11 @@ class Url extends AbstractPath
             $prototype->authorityUrl = '';
             $prototype->items = [];
         }
-        return (clone $prototype)->initUrl($isIdnToAscii, $updateStrategy);
+
+        /** @var static $url */
+        $url = clone $prototype;
+
+        return $url->initUrl($isIdnToAscii, $updateStrategy);
     }
 
     /**
@@ -115,7 +121,7 @@ class Url extends AbstractPath
 
     /**
      * @param bool $conversion
-     * @return Url
+     * @return $this
      */
     public function setConversionIdnToAscii(bool $conversion): static
     {
@@ -208,9 +214,8 @@ class Url extends AbstractPath
     /**
      * @inheritDoc
      */
-    protected function parse(string $source)
+    protected function parse(string $source): void
     {
-
         $this->reset();
 
         if (!$data = parse_url($source)) {
@@ -236,7 +241,7 @@ class Url extends AbstractPath
         }
 
         if (isset($data['port'])) {
-            $this->items[self::PORT] = $data['port'];
+            $this->items[self::PORT] = (string)$data['port'];
             $this->authoritySate &= ~self::PORT_STATE;
         }
 
@@ -275,6 +280,7 @@ class Url extends AbstractPath
     }
 
     /**
+     * @return non-empty-string
      * @inheritDoc
      */
     public function getSeparator(): string
@@ -349,7 +355,7 @@ class Url extends AbstractPath
     }
 
     /**
-     * @param array $data
+     * @param array<int, string> $data
      * @return $this
      */
     public function setArrayPath(array $data): static
@@ -359,10 +365,7 @@ class Url extends AbstractPath
         return $this;
     }
 
-    /**
-     * @param array $items
-     * @return void
-     */
+    /** @param array<string, mixed> $items */
     public function setAll(array $items): void
     {
         $this->authoritySate &= ~self::HOST_STATE;
@@ -377,29 +380,33 @@ class Url extends AbstractPath
             return;
         }
 
-        $this->items[self::SCHEME] = $items[self::SCHEME] ?? '';
-        $this->items[self::USER] = $items[self::USER] ?? '';
-        $this->items[self::PASSWORD] = $items[self::PASSWORD] ?? '';
-        $this->items[self::HOST] = $items[self::HOST] ?? '';
-        $this->items[self::PORT] = $items[self::PORT] ?? '';
+        $this->items[self::SCHEME] = isset($items[self::SCHEME]) ? (string)$items[self::SCHEME] : '';
+        $this->items[self::USER] = isset($items[self::USER]) ? (string)$items[self::USER] : '';
+        $this->items[self::PASSWORD] = isset($items[self::PASSWORD]) ? (string)$items[self::PASSWORD] : '';
+        $this->items[self::HOST] = isset($items[self::HOST]) ? (string)$items[self::HOST] : '';
+        $this->items[self::PORT] = isset($items[self::PORT]) ? (string)$items[self::PORT] : '';
 
-        if (isset($items[self::PATH])) {
-            $this->path->setAll($items[self::PATH]);
+        if (isset($items[self::PATH]) && is_array($items[self::PATH])) {
+            $pathItems = array_values(array_map(static fn(mixed $item): string => (string)$item, $items[self::PATH]));
+            $this->path->setAll($pathItems);
         } else {
             $this->path->reset();
         }
 
-        if (isset($items[self::SUFFIX])) {
-            $this->path->setSuffix($items[self::SUFFIX]);
+        if (array_key_exists(self::SUFFIX, $items)) {
+            $suffix = $items[self::SUFFIX];
+            $this->path->setSuffix($suffix !== null ? (string)$suffix : null);
         }
 
-        if (isset($items[self::QUERY])) {
-            $this->urlQuery->setAll($items[self::QUERY]);
+        if (isset($items[self::QUERY]) && is_array($items[self::QUERY])) {
+            /** @var array<string, mixed> $queryItems */
+            $queryItems = $items[self::QUERY];
+            $this->urlQuery->setAll($queryItems);
         } else {
             $this->urlQuery->reset();
         }
 
-        $this->items[self::FRAGMENT] = $items[self::FRAGMENT] ?? '';
+        $this->items[self::FRAGMENT] = isset($items[self::FRAGMENT]) ? (string)$items[self::FRAGMENT] : '';
     }
 
     /**
@@ -422,10 +429,7 @@ class Url extends AbstractPath
         return $this;
     }
 
-    /**
-     * @param array $query
-     * @return $this
-     */
+    /** @param array<string, mixed> $query */
     public function setArrayQuery(array $query): static
     {
         $this->urlQuery->setAll($query);
@@ -556,7 +560,7 @@ class Url extends AbstractPath
 
     /**
      * @param string|null $suffix
-     * @return Url
+     * @return $this
      */
     public function setSuffix(?string $suffix): static
     {
@@ -659,13 +663,20 @@ class Url extends AbstractPath
      */
     public function updateSource(bool $updateAbsoluteUrl = true, ?string $suffix = null): void
     {
+        /** @var array<string, string> $items */
+        $items = $this->items;
+        /** @var array<int, string> $pathItems */
+        $pathItems = $this->path->getAll();
+        /** @var array<string, mixed> $queryItems */
+        $queryItems = $this->urlQuery->getAll();
+
         $this->updateStrategy->forceUnlockMethod(
             $this->schemeState,
             $this->authoritySate,
             $this->relativeUrlState,
-            $this->items,
-            $this->path->getAll(),
-            $this->urlQuery->getAll(),
+            $items,
+            $pathItems,
+            $queryItems,
             $updateAbsoluteUrl,
             $suffix
         );
@@ -674,12 +685,12 @@ class Url extends AbstractPath
             $this->setSuffix($suffix);
         }
         if ($this->authoritySate !== self::AUTHORITY_WHOLE) {
-            $this->authorityUrl = $this->updateStrategy->updateAuthority($this->items, $this->isIdnToAscii);
+            $this->authorityUrl = $this->updateStrategy->updateAuthority($items, $this->isIdnToAscii);
         }
 
         if ($this->authoritySate !== self::AUTHORITY_WHOLE || $this->schemeState === false) {
             $this->validateBaseUrlData();
-            $this->baseUrl = $this->updateStrategy->updateBaseUrl($this->items, $this->authorityUrl, $this->isIdnToAscii);
+            $this->baseUrl = $this->updateStrategy->updateBaseUrl($items, (string)$this->authorityUrl, $this->isIdnToAscii);
         }
 
         if (!($this->relativeUrlState & self::QUERY_STATE)) {
@@ -692,7 +703,7 @@ class Url extends AbstractPath
 
         if ($this->relativeUrlState !== self::RELATIVE_URL_WHOLE) {
             $this->relativeUrl = $this->updateStrategy->updateRelativeUrl(
-                $this->items,
+                $items,
                 $this->path,
                 $this->urlQuery,
                 $updateAbsoluteUrl,
@@ -709,9 +720,9 @@ class Url extends AbstractPath
             || $this->relativeUrlState !== self::RELATIVE_URL_WHOLE) {
 
             $this->source = $this->updateStrategy->updateAbsoluteUrl(
-                $this->items,
+                $items,
                 (string)$this->relativeUrl,
-                $this->baseUrl,
+                (string)$this->baseUrl,
                 $this->path,
                 $this->urlQuery,
                 $this->isIdnToAscii,

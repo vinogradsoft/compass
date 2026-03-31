@@ -7,9 +7,9 @@ use Compass\Exception\InvalidPathException;
 
 class Path extends AbstractPath
 {
-
     protected PathStrategy $strategy;
     protected ?string $suffix = null;
+    /** @var non-empty-string */
     protected string $separator;
 
     /**
@@ -25,10 +25,8 @@ class Path extends AbstractPath
     }
 
     /**
-     * @param $source
-     * @return void
      */
-    private function assertNotEmpty($source)
+    private function assertNotEmpty(string $source): void
     {
         if (empty($source)) {
             throw new InvalidPathException('Source UrlPath cannot be empty.');
@@ -42,6 +40,10 @@ class Path extends AbstractPath
      */
     protected function initUrlPath(string $separator, ?PathStrategy $strategy = null): static
     {
+        if ($separator === '') {
+            throw new InvalidPathException('Separator cannot be empty.');
+        }
+
         $this->strategy = $strategy ?? new DefaultPathStrategy();
         $this->separator = $separator;
         return $this;
@@ -54,15 +56,21 @@ class Path extends AbstractPath
      */
     public static function createBlank(string $separator = DIRECTORY_SEPARATOR, ?PathStrategy $strategy = null): static
     {
-        static $prototypePath;
-        if (!$prototypePath instanceof Path) {
-            $class = Path::class;
-            /** @var Path $prototypePath */
+        /** @var static|null $prototypePath */
+        static $prototypePath = null;
+
+        if (!$prototypePath instanceof static) {
+            $class = static::class;
+            /** @var static $prototypePath */
             $prototypePath = unserialize(sprintf('O:%d:"%s":0:{}', \strlen($class), $class));
             $prototypePath->items = [];
             $prototypePath->source = '';
         }
-        return (clone $prototypePath)->initUrlPath($separator, $strategy);
+
+        /** @var static $path */
+        $path = clone $prototypePath;
+
+        return $path->initUrlPath($separator, $strategy);
     }
 
     /**
@@ -100,17 +108,21 @@ class Path extends AbstractPath
     /**
      * @inheritDoc
      */
-    protected function parse(string $source)
+    protected function parse(string $source): void
     {
         if (empty($source)) {
             $this->reset();
             return;
         }
-        $this->items = explode($this->getSeparator(), $source);
+
+        /** @var non-empty-string $separator */
+        $separator = $this->getSeparator();
+        $this->items = explode($separator, $source);
         $this->updateSource();
     }
 
     /**
+     * @return non-empty-string
      * @inheritDoc
      */
     public function getSeparator(): string
@@ -119,10 +131,10 @@ class Path extends AbstractPath
     }
 
     /**
-     * @param UrlStrategy $strategy
+     * @param PathStrategy $strategy
      * @return bool
      */
-    public function equalsStrategy(UrlStrategy $strategy): bool
+    public function equalsStrategy(PathStrategy $strategy): bool
     {
         return $this->strategy === $strategy;
     }
@@ -157,7 +169,9 @@ class Path extends AbstractPath
      */
     public function updateSource(): void
     {
-        $this->source = $this->strategy->updatePath($this->items, $this->separator, $this->suffix);
+        /** @var array<int, string> $items */
+        $items = $this->items;
+        $this->source = $this->strategy->updatePath($items, $this->separator, $this->suffix);
     }
 
     /**
@@ -179,12 +193,19 @@ class Path extends AbstractPath
         $this->parse(rtrim($source, $this->getSeparator()));
     }
 
-    /**
-     * @inheritDoc
-     */
+    /** @param array<int, string> $items */
     public function setAll(array $items): void
     {
-        $this->items = $items;
+        $this->items = array_values($items);
+    }
+
+    /** @return array<int, string> */
+    public function getAll(): array
+    {
+        /** @var array<int, string> $items */
+        $items = $this->items;
+
+        return $items;
     }
 
     /**
@@ -195,9 +216,7 @@ class Path extends AbstractPath
         return \dirname($this->source);
     }
 
-    /**
-     * @param array $searchReplace
-     */
+    /** @param array<string, string> $searchReplace */
     public function replaceAll(array $searchReplace): void
     {
         foreach ($searchReplace as $search => $replace) {
@@ -212,7 +231,7 @@ class Path extends AbstractPath
      */
     public function replace(string $search, string $replace): void
     {
-        foreach ($this->items as $idx => $part) {
+        foreach ($this->getAll() as $idx => $part) {
             $this->replaceIn($idx, $search, $replace, $part);
         }
     }
@@ -251,7 +270,12 @@ class Path extends AbstractPath
         if (!$this->contains($name)) {
             return null;
         }
-        return array_search($name, $this->items, true);
+
+        /** @var array<int, string> $items */
+        $items = $this->items;
+        $key = array_search($name, $items, true);
+
+        return $key === false ? null : $key;
     }
 
     /**
@@ -270,7 +294,11 @@ class Path extends AbstractPath
     public function get(int $key): string
     {
         $this->assertOfBounds($key, 'All elements in the path have an index less than the requested one.');
-        return $this->items[$key];
+
+        /** @var array<int, string> $items */
+        $items = $this->items;
+
+        return $items[$key];
     }
 
     /**

@@ -33,15 +33,21 @@ class Query extends AbstractPath
      */
     public static function createBlank(?QueryStrategy $strategy = null): static
     {
-        static $prototypeQuery;
-        if (!$prototypeQuery instanceof Query) {
-            $class = Query::class;
-            /** @var Query $prototypeQuery */
+        /** @var static|null $prototypeQuery */
+        static $prototypeQuery = null;
+
+        if (!$prototypeQuery instanceof static) {
+            $class = static::class;
+            /** @var static $prototypeQuery */
             $prototypeQuery = unserialize(sprintf('O:%d:"%s":0:{}', \strlen($class), $class));
             $prototypeQuery->source = '';
             $prototypeQuery->items = [];
         }
-        return (clone $prototypeQuery)->initUrlQuery($strategy);
+
+        /** @var static $query */
+        $query = clone $prototypeQuery;
+
+        return $query->initUrlQuery($strategy);
     }
 
     /**
@@ -61,9 +67,8 @@ class Query extends AbstractPath
     }
 
     /**
-     * @param string $source
      */
-    protected function parse(string $source)
+    protected function parse(string $source): void
     {
         parse_str($source, $items);
         $this->items = $items;
@@ -83,7 +88,9 @@ class Query extends AbstractPath
      */
     public function updateSource(): void
     {
-        $this->source = $this->strategy->updateQuery($this->items);
+        /** @var array<string, mixed> $items */
+        $items = $this->items;
+        $this->source = $this->strategy->updateQuery($items);
     }
 
     /**
@@ -119,7 +126,7 @@ class Query extends AbstractPath
     /**
      * @param string $name
      * @param mixed $value
-     * @return mixed
+     * @return $this
      */
     public function setParam(string $name, mixed $value): static
     {
@@ -137,11 +144,18 @@ class Query extends AbstractPath
         return $this;
     }
 
-    /**
-     * @inheritDoc
-     */
+    /** @param array<string, mixed> $items */
     public function setAll(array $items): void
     {
         $this->items = $items;
+    }
+
+    /** @return array<string, mixed> */
+    public function getAll(): array
+    {
+        /** @var array<string, mixed> $items */
+        $items = $this->items;
+
+        return $items;
     }
 }

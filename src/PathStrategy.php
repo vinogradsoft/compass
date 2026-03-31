@@ -5,9 +5,8 @@ namespace Compass;
 
 interface PathStrategy
 {
-
     /**
-     * @param array $items
+     * @param array<int, string> $items
      * @param string $separator
      * @param string|null $suffix
      * @return string

@@ -31,15 +31,15 @@ class UrlPathTest extends TestCase
 
     public function testGetSeparator()
     {
-        $updateStrategy = $this->getMockForAbstractClass(UrlStrategy::class);
+        $updateStrategy = $this->createMock(UrlStrategy::class);
         $urlPath = new Path('path', '/', $updateStrategy);
         self::assertEquals('/', $urlPath->getSeparator());
     }
 
     public function testSetUpdateStrategy()
     {
-        $updateStrategy = $this->getMockForAbstractClass(UrlStrategy::class);
-        $updateStrategy2 = $this->getMockForAbstractClass(UrlStrategy::class);
+        $updateStrategy = $this->createMock(UrlStrategy::class);
+        $updateStrategy2 = $this->createMock(UrlStrategy::class);
         $urlPath = new Path('path', '/', $updateStrategy);
         $reflection = new \ReflectionObject($urlPath);
         $property = $reflection->getProperty('strategy');
@@ -55,8 +55,8 @@ class UrlPathTest extends TestCase
 
     public function testEqualsStrategy()
     {
-        $updateStrategy = $this->getMockForAbstractClass(UrlStrategy::class);
-        $updateStrategy2 = $this->getMockForAbstractClass(UrlStrategy::class);
+        $updateStrategy = $this->createMock(UrlStrategy::class);
+        $updateStrategy2 = $this->createMock(UrlStrategy::class);
         $urlPath = new Path('path', '/', $updateStrategy);
         self::assertFalse($urlPath->equalsStrategy($updateStrategy2));
         self::assertTrue($urlPath->equalsStrategy($updateStrategy));

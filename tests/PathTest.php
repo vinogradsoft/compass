@@ -3,9 +3,10 @@ declare(strict_types=1);
 
 namespace Test;
 
-use PHPUnit\Framework\TestCase;
 use Compass\Exception\InvalidPathException;
 use Compass\Path;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
 
 class PathTest extends TestCase
 {
@@ -35,9 +36,7 @@ class PathTest extends TestCase
         $path->get(-1);
     }
 
-    /**
-     * @dataProvider getCasesGet
-     */
+    #[DataProvider('getCasesGet')]
     public function testGetLast($source, $withSuffix, $expect)
     {
         $path = new Path($source);
@@ -47,7 +46,7 @@ class PathTest extends TestCase
     /**
      * @return array
      */
-    public function getCasesGet(): array
+    public static function getCasesGet(): array
     {
         return [
             'standard' => ['/src/Scanner/Driver/File/index.php', true, 'index.php'],
@@ -57,9 +56,7 @@ class PathTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider getCasesGetWithSuffix
-     */
+    #[DataProvider('getCasesGetWithSuffix')]
     public function testGetLastWithSuffix($source, $withSuffix, $suffix, $expect)
     {
         $path = new Path($source);
@@ -70,7 +67,7 @@ class PathTest extends TestCase
     /**
      * @return array
      */
-    public function getCasesGetWithSuffix(): array
+    public static function getCasesGetWithSuffix(): array
     {
         return [
             'standard' => ['/src/Scanner/Driver/File/index.php', true, '.old', 'index.php.old'],
@@ -103,9 +100,7 @@ class PathTest extends TestCase
         self::assertEquals('UserScanner', $path->get(2));
     }
 
-    /**
-     * @dataProvider getCasesDirname
-     */
+    #[DataProvider('getCasesDirname')]
     public function testDirname($source, $expect)
     {
         $path = new Path($source);
@@ -115,7 +110,7 @@ class PathTest extends TestCase
     /**
      * @return array
      */
-    public function getCasesDirname(): array
+    public static function getCasesDirname(): array
     {
         return [
             'standard' => ['/src/Scanner/Driver/File/index.php', '/src/Scanner/Driver/File'],
@@ -124,14 +119,7 @@ class PathTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider getCasesSetBy
-     * @param $source
-     * @param $currentValue
-     * @param $newValue
-     * @param $separator
-     * @param $expect
-     */
+    #[DataProvider('getCasesSetBy')]
     public function testSetBy($source, $currentValue, $newValue, $separator, $expect)
     {
         $path = new Path($source, $separator);
@@ -143,7 +131,7 @@ class PathTest extends TestCase
     /**
      * @return array
      */
-    public function getCasesSetBy(): array
+    public static function getCasesSetBy(): array
     {
         return [
             ['src/Scanner/Driver/File/index.php', 'src', 'test', '/', 'test/Scanner/Driver/File/index.php'],
@@ -164,9 +152,7 @@ class PathTest extends TestCase
         $path->setBy('bad', 'newValue');
     }
 
-    /**
-     * @dataProvider getCasesSetAll
-     */
+    #[DataProvider('getCasesSetAll')]
     public function testSetAll($source, $newValue, $separator, $expect)
     {
         $path = new Path($source, $separator);
@@ -175,7 +161,7 @@ class PathTest extends TestCase
         self::assertEquals($expect, $path->getSource());
     }
 
-    public function getCasesSetAll(): array
+    public static function getCasesSetAll(): array
     {
         return [
             ['/src/Scanner/Driver/File/index.php', ['c:', 'method', 'getSeparator',], '/', 'c:/method/getSeparator'],
@@ -184,9 +170,7 @@ class PathTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider getCasesSet
-     */
+    #[DataProvider('getCasesSet')]
     public function testSet($source, $index, $newValue, $separator, $expect)
     {
         $path = new Path($source, $separator);
@@ -195,7 +179,7 @@ class PathTest extends TestCase
         self::assertEquals($expect, $path->getSource());
     }
 
-    public function getCasesSet(): array
+    public static function getCasesSet(): array
     {
         return [
             ['src/Scanner/Driver/File/index.php', 0, 'test', '/', 'test/Scanner/Driver/File/index.php'],
@@ -215,9 +199,7 @@ class PathTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider getCasesSetAssertion
-     */
+    #[DataProvider('getCasesSetAssertion')]
     public function testSetAssertion($source, $index)
     {
         $this->expectException(InvalidPathException::class);
@@ -225,7 +207,7 @@ class PathTest extends TestCase
         $path->set($index, 'test');
     }
 
-    public function getCasesSetAssertion(): array
+    public static function getCasesSetAssertion(): array
     {
         return [
             ['/src/Scanner/Driver/File/index.php', -1],

@@ -5,14 +5,13 @@ namespace Compass;
 
 interface UrlStrategy extends QueryStrategy, PathStrategy
 {
-
     /**
      * @param bool $schemeState
      * @param int $authoritySate
      * @param int $relativeUrlState
-     * @param array $items
-     * @param array $pathItems
-     * @param array $queryItems
+     * @param array<string, string> $items
+     * @param array<int, string> $pathItems
+     * @param array<string, mixed> $queryItems
      * @param bool $updateAbsoluteUrl
      * @param string|null $suffix
      * @return void
@@ -29,14 +28,14 @@ interface UrlStrategy extends QueryStrategy, PathStrategy
     ): void;
 
     /**
-     * @param array $items
+     * @param array<string, string> $items
      * @param bool $idn
      * @return string
      */
     public function updateAuthority(array $items, bool $idn): string;
 
     /**
-     * @param array $items
+     * @param array<string, string> $items
      * @param string $authority
      * @param bool $idn
      * @return string
@@ -44,7 +43,7 @@ interface UrlStrategy extends QueryStrategy, PathStrategy
     public function updateBaseUrl(array $items, string $authority, bool $idn): string;
 
     /**
-     * @param array $items
+     * @param array<string, string> $items
      * @param Path $path
      * @param Query $query
      * @param bool $updateAbsoluteUrl
@@ -62,7 +61,7 @@ interface UrlStrategy extends QueryStrategy, PathStrategy
     ): string;
 
     /**
-     * @param array $items
+     * @param array<string, string> $items
      * @param string $relativeUrl
      * @param string $baseUrl
      * @param Path $path
