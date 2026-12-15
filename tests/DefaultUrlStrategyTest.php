@@ -124,7 +124,7 @@ class DefaultUrlStrategyTest extends TestCase
         return [
             [[], '', '', ''],
             [[Url::FRAGMENT => 'fragment'], '', '', '#fragment'],
-            [[Url::FRAGMENT => 'fragment'], '/', '', '#fragment'],
+            [[Url::FRAGMENT => 'fragment'], '/', '', '/#fragment'],
             [[Url::FRAGMENT => 'fragment'], '/path/to/resource', 'key=value&key2=value2', '/path/to/resource?key=value&key2=value2#fragment'],
             [[Url::FRAGMENT => 'fragment'], '/path/to/resource', '', '/path/to/resource#fragment'],
             [[Url::FRAGMENT => 'fragment?next=1#tail'], '/path/to/resource', '', '/path/to/resource#fragment%3Fnext%3D1%23tail'],

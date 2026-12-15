@@ -14,6 +14,6 @@ class DefaultPathStrategy implements PathStrategy
         if (empty($items)) {
             return '';
         }
-        return $suffix ? implode($separator, $items) . $suffix : implode($separator, $items);
+        return implode($separator, $items) . ($suffix ?? '');
     }
 }

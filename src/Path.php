@@ -28,7 +28,7 @@ class Path extends AbstractPath
      */
     private function assertNotEmpty(string $source): void
     {
-        if (empty($source)) {
+        if ($source === '') {
             throw new InvalidPathException('Source UrlPath cannot be empty.');
         }
     }
@@ -56,21 +56,7 @@ class Path extends AbstractPath
      */
     public static function createBlank(string $separator = DIRECTORY_SEPARATOR, ?PathStrategy $strategy = null): static
     {
-        /** @var static|null $prototypePath */
-        static $prototypePath = null;
-
-        if (!$prototypePath instanceof static) {
-            $class = static::class;
-            /** @var static $prototypePath */
-            $prototypePath = unserialize(sprintf('O:%d:"%s":0:{}', \strlen($class), $class));
-            $prototypePath->items = [];
-            $prototypePath->source = '';
-        }
-
-        /** @var static $path */
-        $path = clone $prototypePath;
-
-        return $path->initUrlPath($separator, $strategy);
+        return static::newBlank()->initUrlPath($separator, $strategy);
     }
 
     /**
@@ -80,10 +66,10 @@ class Path extends AbstractPath
     public function getLast(bool $withSuffix = true): ?string
     {
         $lastItem = $this->items[count($this->items) - 1] ?? null;
-        if ($lastItem === null) {
+        if ($lastItem === null || $lastItem === '') {
             return null;
         }
-        if ($withSuffix && !empty($this->suffix)) {
+        if ($withSuffix && $this->suffix !== null) {
             return $lastItem . $this->suffix;
         }
         return $lastItem;
@@ -110,7 +96,7 @@ class Path extends AbstractPath
      */
     protected function parse(string $source): void
     {
-        if (empty($source)) {
+        if ($source === '') {
             $this->reset();
             return;
         }
@@ -190,7 +176,13 @@ class Path extends AbstractPath
      */
     public function setSource(string $source): void
     {
-        $this->parse(rtrim($source, $this->getSeparator()));
+        $separator = $this->getSeparator();
+        $length = strlen($source);
+        $size = strlen($separator);
+        while ($length > $size && substr($source, $length - $size, $size) === $separator) {
+            $length -= $size;
+        }
+        $this->parse(substr($source, 0, $length));
     }
 
     /** @param array<int, string> $items */
@@ -216,11 +208,11 @@ class Path extends AbstractPath
         return \dirname($this->source);
     }
 
-    /** @param array<string, string> $searchReplace */
+    /** @param array<int|string, string> $searchReplace */
     public function replaceAll(array $searchReplace): void
     {
         foreach ($searchReplace as $search => $replace) {
-            $this->replace($search, $replace);
+            $this->replace((string)$search, $replace);
         }
     }
 

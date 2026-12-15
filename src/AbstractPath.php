@@ -6,10 +6,16 @@ namespace Compass;
 abstract class AbstractPath implements \Stringable
 {
     /** @var string */
-    protected string $source;
+    protected string $source = '';
 
     /** @var array<int|string, mixed> */
-    protected array $items;
+    protected array $items = [];
+
+    /** Create the requested class without parsing a placeholder source. */
+    protected static function newBlank(): static
+    {
+        return (new \ReflectionClass(static::class))->newInstanceWithoutConstructor();
+    }
 
     /**
      * Path constructor.

@@ -38,10 +38,23 @@ result using a special `updateSource()` method.
 To install with composer:
 
 ```
-php composer require vinogradsoft/compass "^1.0"
+composer require vinogradsoft/compass "^2.0"
 ```
 
-Requires PHP 8.4 or newer.
+Requires PHP 8.4 or later and the `intl` extension.
+
+### Upgrading to 2.0
+
+Use `setSource()` for an encoded URL. Pass raw text to `setPath()`, `setSuffix()` and `setFragment()`.
+For a slash inside one segment, `setArrayPath(['a/b'])` produces `a%2Fb`.
+`getPath()` returns the encoded path. Use `getAll()` and `setAll()` to transfer the original parts,
+including the query and suffix. A missing suffix in `setAll()` clears the previous one.
+
+URL paths retain trailing slashes on nonempty segments. Query keys such as `a.b` and `a_b` remain distinct.
+Use `tag[]=a&tag[]=b` to pass multiple values under one key. A port must contain only decimal digits
+and represent a number from 1 through 65535.
+After `updateSource(false)`, `getRelativeUrl()` returns the updated relative URL. Call `updateSource()`
+to refresh the absolute URL.
 
 ## URL Component
 
@@ -82,9 +95,7 @@ echo '<br><br><b>new URL:</b> ',$url; #http://xn--h1alffa9f.xn--p1ai
 ### Creating An Instance Of The Compass\Url Class
 
 The `Compass\Url` class can be instantiated by calling the static `createBlank()` method or by using the `new` operator.
-The `createBlank` method is notable for its use of cloning its own prototype. This method has two optional parameters:
-`$isIdnToAscii` and `$updateStrategy`, which determine whether the host should be converted to punycode and what URL
-update strategy should be used.
+`createBlank()` creates an independent empty URL and accepts two optional parameters.
 
 The first parameter, `$isIdnToAscii`, determines whether the host should be converted. If it is set to `true`, the host
 is converted, and if it is `false`, no conversion of the host occurs.
@@ -392,11 +403,11 @@ echo '<br>', $path->getLast(); # file.v
 
 ## Testing
 
-``` php composer tests ```
+``` composer tests ```
 
 ## Static Analysis
 
-``` php composer phpstan ```
+``` composer phpstan ```
 
 ## Contributing
 

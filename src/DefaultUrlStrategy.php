@@ -11,19 +11,21 @@ class DefaultUrlStrategy implements UrlStrategy
      */
     public function updateAuthority(array $items, bool $idn): string
     {
-        if (empty($items[Url::HOST])) {
+        if (($items[Url::HOST] ?? '') === '') {
             return '';
         }
         $usrPass = '';
-        if (!empty($items[Url::USER]) && !empty($items[Url::PASSWORD])) {
-            $usrPass = rawurlencode($items[Url::USER]) . ':' . rawurlencode($items[Url::PASSWORD]) . '@';
-        } elseif (!empty($items[Url::USER]) && empty($items[Url::PASSWORD])) {
-            $usrPass = rawurlencode($items[Url::USER]) . '@';
+        if (($items[Url::USER] ?? '') !== '') {
+            $usrPass = rawurlencode($items[Url::USER]);
+            if (($items[Url::PASSWORD] ?? '') !== '') {
+                $usrPass .= ':' . rawurlencode($items[Url::PASSWORD]);
+            }
+            $usrPass .= '@';
         }
 
         $result = $usrPass;
         $result .= $idn ? $this->idnToAscii($items[Url::HOST]) : $items[Url::HOST];
-        $result .= !empty($items[Url::PORT]) ? ':' . $items[Url::PORT] : '';
+        $result .= ($items[Url::PORT] ?? '') !== '' ? ':' . $items[Url::PORT] : '';
         return $result;
     }
 
@@ -45,7 +47,7 @@ class DefaultUrlStrategy implements UrlStrategy
      */
     public function updateBaseUrl(array $items, string $authority, bool $idn): string
     {
-        if (empty($authority)) {
+        if ($authority === '') {
             return '';
         }
         if (empty($items[Url::SCHEME])) {
@@ -100,11 +102,11 @@ class DefaultUrlStrategy implements UrlStrategy
         ?string $suffix = null
     ): string
     {
-        $pathString = (string)$path;
+        $result = (string)$path;
         $queryString = (string)$query;
-        $result = !empty($pathString) ? $pathString : '';
-        $result .= !empty($queryString) ? '?' . $queryString : '';
-        $result .= !empty($items[Url::FRAGMENT]) ? '#' . rawurlencode((string)$items[Url::FRAGMENT]) : '';
+        $result .= $queryString !== '' ? '?' . $queryString : '';
+        $fragment = $items[Url::FRAGMENT] ?? '';
+        $result .= $fragment !== '' ? '#' . rawurlencode($fragment) : '';
         return $result;
     }
 
@@ -125,7 +127,10 @@ class DefaultUrlStrategy implements UrlStrategy
         if (empty($baseUrl)) {
             return '';
         }
-        return !empty($relativeUrl) ? $baseUrl . '/' . ltrim($relativeUrl, '/') : $baseUrl;
+        if ($relativeUrl === '') {
+            return $baseUrl;
+        }
+        return $baseUrl . (str_starts_with($relativeUrl, '/') ? '' : '/') . $relativeUrl;
     }
 
     /**

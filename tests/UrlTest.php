@@ -381,6 +381,11 @@ class UrlTest extends TestCase
     {
         return [
             ['https://evil', 'example.com', ''],
+            ["https\n", 'example.com', ''],
+            ['https', '[example]', ''],
+            ['https', 'example.com:80', ''],
+            ['https', 'test..рф', ''],
+            ['https', 'invalid_name.test', ''],
             ['https', 'example.com?x=1', ''],
             ['https', 'example.com#fragment', ''],
             ['https', 'example.com@evil.test', ''],

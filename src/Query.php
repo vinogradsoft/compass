@@ -33,21 +33,7 @@ class Query extends AbstractPath
      */
     public static function createBlank(?QueryStrategy $strategy = null): static
     {
-        /** @var static|null $prototypeQuery */
-        static $prototypeQuery = null;
-
-        if (!$prototypeQuery instanceof static) {
-            $class = static::class;
-            /** @var static $prototypeQuery */
-            $prototypeQuery = unserialize(sprintf('O:%d:"%s":0:{}', \strlen($class), $class));
-            $prototypeQuery->source = '';
-            $prototypeQuery->items = [];
-        }
-
-        /** @var static $query */
-        $query = clone $prototypeQuery;
-
-        return $query->initUrlQuery($strategy);
+        return static::newBlank()->initUrlQuery($strategy);
     }
 
     /**
@@ -70,8 +56,32 @@ class Query extends AbstractPath
      */
     protected function parse(string $source): void
     {
-        parse_str($source, $items);
-        $this->items = $items;
+        // parse_str rewrites dots and spaces in top-level names. Let it parse
+        // array indices and values under temporary numeric keys instead.
+        $keys = [];
+        $fields = [];
+        foreach (explode('&', $source) as $field) {
+            [$key, $value] = array_pad(explode('=', $field, 2), 2, '');
+            $key = urldecode($key);
+            if ($key === '') {
+                continue;
+            }
+            $indices = '';
+            if (preg_match('/\A([^\[]+)((?:\[[^\[\]]*\])+)\z/', $key, $match)) {
+                $key = $match[1];
+                $indices = rawurlencode($match[2]);
+            }
+            $index = $keys[$key] ??= count($keys);
+            $fields[] = $index . $indices . '=' . $value;
+        }
+
+        parse_str(implode('&', $fields), $values);
+        $this->items = [];
+        foreach ($keys as $key => $index) {
+            if (array_key_exists($index, $values)) {
+                $this->items[$key] = $values[$index];
+            }
+        }
         $this->updateSource();
     }
 

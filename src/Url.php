@@ -91,24 +91,13 @@ class Url extends AbstractPath
      */
     public static function createBlank(bool $isIdnToAscii = false, ?UrlStrategy $updateStrategy = null): static
     {
-        /** @var static|null $prototype */
-        static $prototype = null;
+        return static::newBlank()->initUrl($isIdnToAscii, $updateStrategy);
+    }
 
-        if (!$prototype instanceof static) {
-            $class = static::class;
-            /** @var static $prototype */
-            $prototype = unserialize(sprintf('O:%d:"%s":0:{}', \strlen($class), $class));
-            $prototype->source = '';
-            $prototype->baseUrl = '';
-            $prototype->relativeUrl = '';
-            $prototype->authorityUrl = '';
-            $prototype->items = [];
-        }
-
-        /** @var static $url */
-        $url = clone $prototype;
-
-        return $url->initUrl($isIdnToAscii, $updateStrategy);
+    public function __clone(): void
+    {
+        $this->path = clone $this->path;
+        $this->urlQuery = clone $this->urlQuery;
     }
 
     /**
@@ -176,8 +165,7 @@ class Url extends AbstractPath
      */
     public function setSource(string $source): void
     {
-        $this->resetState();
-        $this->parse(rtrim($source, $this->getSeparator()));
+        $this->parse($source);
         $this->updateSource();
     }
 
@@ -222,6 +210,15 @@ class Url extends AbstractPath
             throw new InvalidUrlException(sprintf('Valid url or part of it is expected. $source - %s', $source));
         }
 
+        // parse_url can discard a trailing colon or coerce e.g. "80abc" to 80.
+        if (preg_match('~\A[^:/?#]+://([^/?#]*)~', $source, $match)) {
+            $authority = $match[1];
+            $colon = strrpos($authority, ':');
+            if ($colon !== false && (isset($data['port']) || str_ends_with($authority, ':'))) {
+                $this->assertValidPort(substr($authority, $colon + 1));
+            }
+        }
+
         if (isset($data['scheme'])) {
             $this->items[self::SCHEME] = $data['scheme'];
             $this->schemeState = false;
@@ -245,7 +242,7 @@ class Url extends AbstractPath
             $this->authoritySate &= ~self::PORT_STATE;
         }
 
-        if (isset($data['path'])) {
+        if (isset($data['path']) && ($data['path'] !== '/' || isset($data['query']) || isset($data['fragment']))) {
             $this->path->setAll($this->decodePathItems($data['path']));
             $this->relativeUrlState &= ~self::PATH_STATE;
         }
@@ -301,7 +298,7 @@ class Url extends AbstractPath
      */
     public function getHost(): ?string
     {
-        return !empty($this->items[self::HOST]) ? $this->items[self::HOST] : null;
+        return $this->component(self::HOST);
     }
 
     /**
@@ -320,7 +317,7 @@ class Url extends AbstractPath
      */
     public function getPort(): ?string
     {
-        return !empty($this->items[self::PORT]) ? (string)$this->items[self::PORT] : null;
+        return $this->component(self::PORT);
     }
 
     /**
@@ -340,7 +337,7 @@ class Url extends AbstractPath
     public function getPath(): ?string
     {
         $path = $this->path->getSource();
-        return !empty($path) ? $path : null;
+        return $path !== '' ? $path : null;
     }
 
     /**
@@ -349,8 +346,8 @@ class Url extends AbstractPath
      */
     public function setPath(string $pathString): static
     {
-        $this->path->setSource($pathString);
-        $this->relativeUrlState &= ~self::PATH_STATE;
+        $this->setArrayPath($pathString === '' ? [] : explode($this->getSeparator(), $pathString));
+        $this->path->updateSource();
         return $this;
     }
 
@@ -363,6 +360,23 @@ class Url extends AbstractPath
         $this->path->setAll($data);
         $this->relativeUrlState &= ~self::PATH_STATE;
         return $this;
+    }
+
+    /** @return array<string, mixed> */
+    public function getAll(): array
+    {
+        /** @var array<string, mixed> $items */
+        $items = parent::getAll();
+        if ($this->path->getAll() !== []) {
+            $items[self::PATH] = $this->path->getAll();
+        }
+        if ($this->path->getSuffix() !== null) {
+            $items[self::SUFFIX] = $this->path->getSuffix();
+        }
+        if ($this->urlQuery->getAll() !== []) {
+            $items[self::QUERY] = $this->urlQuery->getAll();
+        }
+        return $items;
     }
 
     /** @param array<string, mixed> $items */
@@ -393,10 +407,7 @@ class Url extends AbstractPath
             $this->path->reset();
         }
 
-        if (array_key_exists(self::SUFFIX, $items)) {
-            $suffix = $items[self::SUFFIX];
-            $this->path->setSuffix($suffix !== null ? (string)$suffix : null);
-        }
+        $this->path->setSuffix(isset($items[self::SUFFIX]) ? (string)$items[self::SUFFIX] : null);
 
         if (isset($items[self::QUERY]) && is_array($items[self::QUERY])) {
             /** @var array<string, mixed> $queryItems */
@@ -415,7 +426,7 @@ class Url extends AbstractPath
     public function getQuery(): ?string
     {
         $query = $this->urlQuery->getSource();
-        return !empty($query) ? $query : null;
+        return $query !== '' ? $query : null;
     }
 
     /**
@@ -442,7 +453,7 @@ class Url extends AbstractPath
      */
     public function getFragment(): ?string
     {
-        return !empty($this->items[self::FRAGMENT]) ? $this->items[self::FRAGMENT] : null;
+        return $this->component(self::FRAGMENT);
     }
 
     /**
@@ -461,7 +472,7 @@ class Url extends AbstractPath
      */
     public function getPassword(): ?string
     {
-        return !empty($this->items[self::PASSWORD]) ? $this->items[self::PASSWORD] : null;
+        return $this->component(self::PASSWORD);
     }
 
     /**
@@ -480,7 +491,7 @@ class Url extends AbstractPath
      */
     public function getUser(): ?string
     {
-        return !empty($this->items[self::USER]) ? $this->items[self::USER] : null;
+        return $this->component(self::USER);
     }
 
     /**
@@ -499,7 +510,13 @@ class Url extends AbstractPath
      */
     public function getScheme(): ?string
     {
-        return !empty($this->items[self::SCHEME]) ? $this->items[self::SCHEME] : null;
+        return $this->component(self::SCHEME);
+    }
+
+    private function component(string $key): ?string
+    {
+        $value = $this->items[$key] ?? '';
+        return $value === '' ? null : $value;
     }
 
     /**
@@ -577,31 +594,32 @@ class Url extends AbstractPath
      */
     private function validateBaseUrlData(): void
     {
-        if (empty($this->items[self::HOST])
-            && (!empty($this->items[self::PORT]) || !empty($this->items[self::USER]) || !empty($this->items[self::PASSWORD]))) {
+        $host = $this->getHost();
+        $scheme = $this->getScheme();
+        $port = $this->getPort();
+        if ($host === null && ($port !== null || $this->getUser() !== null || $this->getPassword() !== null)) {
             throw new InvalidUrlException('Invalid parameters for the formation of the authority.');
         }
-        if (empty($this->items[self::HOST]) && !empty($this->items[self::SCHEME])
-            || !empty($this->items[self::HOST]) && empty($this->items[self::SCHEME])) {
+        if (($host === null) !== ($scheme === null)) {
             throw new InvalidUrlException('Incorrect parameters for forming url');
         }
 
-        if (!empty($this->items[self::SCHEME])) {
-            $this->assertValidScheme($this->items[self::SCHEME]);
+        if ($scheme !== null) {
+            $this->assertValidScheme($scheme);
         }
 
-        if (!empty($this->items[self::HOST])) {
-            $this->assertValidHost($this->items[self::HOST]);
+        if ($host !== null) {
+            $this->assertValidHost($host);
         }
 
-        if (!empty($this->items[self::PORT])) {
-            $this->assertValidPort((string)$this->items[self::PORT]);
+        if ($port !== null) {
+            $this->assertValidPort($port);
         }
     }
 
     private function assertValidScheme(string $scheme): void
     {
-        if (!preg_match('/^[A-Za-z][A-Za-z0-9+\-.]*$/', $scheme)) {
+        if (!preg_match('/\A[A-Za-z][A-Za-z0-9+\-.]*\z/', $scheme)) {
             throw new InvalidUrlException('Invalid scheme value.');
         }
     }
@@ -647,7 +665,7 @@ class Url extends AbstractPath
 
     private function assertValidPort(string $port): void
     {
-        if (!ctype_digit($port)) {
+        if (!preg_match('/\A[0-9]+\z/', $port)) {
             throw new InvalidUrlException('Invalid port value.');
         }
 
@@ -681,7 +699,7 @@ class Url extends AbstractPath
             $suffix
         );
 
-        if ($suffix) {
+        if ($suffix !== null) {
             $this->setSuffix($suffix);
         }
         if ($this->authoritySate !== self::AUTHORITY_WHOLE) {
@@ -711,14 +729,8 @@ class Url extends AbstractPath
                 $suffix
             );
         }
-        if (!$updateAbsoluteUrl) {
-            $this->resetState();
-            return;
-        }
-        if ($this->authoritySate !== self::AUTHORITY_WHOLE
-            || $this->schemeState === false
-            || $this->relativeUrlState !== self::RELATIVE_URL_WHOLE) {
-
+        // A previous relative-only update may have already reset the part flags.
+        if ($updateAbsoluteUrl) {
             $this->source = $this->updateStrategy->updateAbsoluteUrl(
                 $items,
                 (string)$this->relativeUrl,
