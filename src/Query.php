@@ -56,6 +56,26 @@ class Query extends AbstractPath
      */
     protected function parse(string $source): void
     {
+        $separators = (string)ini_get('arg_separator.input');
+        // Plain, nonempty names survive parse_str() unchanged. Empty names
+        // must be removed before PHP counts fields against max_input_vars.
+        if ($separators === '&' && preg_match('/\A[\w-]+(?:=[^&]*)?(?:&[\w-]+(?:=[^&]*)?)*\z/', $source)) {
+            parse_str($source, $items);
+            $this->items = $items;
+        } else {
+            $this->items = self::parsePreservingNames($source, $separators);
+        }
+    }
+
+    /** @return array<int|string, mixed> */
+    private static function parsePreservingNames(string $source, string $separators): array
+    {
+        // Split on every separator parse_str() accepts before assigning temporary
+        // keys. Otherwise a field such as ";0=zero" can overwrite the first key.
+        if ($separators !== '&') {
+            $source = str_replace(str_split($separators), '&', $source);
+        }
+
         // parse_str rewrites dots and spaces in top-level names. Let it parse
         // array indices and values under temporary numeric keys instead.
         $keys = [];
@@ -75,14 +95,14 @@ class Query extends AbstractPath
             $fields[] = $index . $indices . '=' . $value;
         }
 
-        parse_str(implode('&', $fields), $values);
-        $this->items = [];
+        parse_str(implode($separators[0] ?? '&', $fields), $values);
+        $items = [];
         foreach ($keys as $key => $index) {
             if (array_key_exists($index, $values)) {
-                $this->items[$key] = $values[$index];
+                $items[$key] = $values[$index];
             }
         }
-        $this->updateSource();
+        return $items;
     }
 
     /**
@@ -119,6 +139,7 @@ class Query extends AbstractPath
     public function setSource(string $source): void
     {
         $this->parse($source);
+        $this->updateSource();
     }
 
     /**

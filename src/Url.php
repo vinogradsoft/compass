@@ -41,6 +41,7 @@ class Url extends AbstractPath
     protected int $authoritySate = self::AUTHORITY_WHOLE;
     protected int $relativeUrlState = self::RELATIVE_URL_WHOLE;
     protected bool $schemeState = true;
+    private ?bool $relativeForAbsolute = null;
 
     protected ?string $baseUrl = null;
     protected ?string $relativeUrl = null;
@@ -96,6 +97,15 @@ class Url extends AbstractPath
 
     public function __clone(): void
     {
+        // forceUnlockMethod() can clone a URL while these flags are passed by
+        // reference. Rebind the clone's flags before either URL updates them.
+        $schemeState = $this->schemeState;
+        $authorityState = $this->authoritySate;
+        $relativeUrlState = $this->relativeUrlState;
+        $this->schemeState =& $schemeState;
+        $this->authoritySate =& $authorityState;
+        $this->relativeUrlState =& $relativeUrlState;
+
         $this->path = clone $this->path;
         $this->urlQuery = clone $this->urlQuery;
     }
@@ -119,6 +129,8 @@ class Url extends AbstractPath
         }
         $this->isIdnToAscii = $conversion;
         $this->authoritySate &= ~self::HOST_STATE;
+        // Custom strategies also receive this flag in updateRelativeUrl().
+        $this->relativeForAbsolute = null;
         return $this;
     }
 
@@ -134,12 +146,7 @@ class Url extends AbstractPath
         $this->updateStrategy = $updateStrategy;
         $this->path->setStrategy($this->updateStrategy);
         $this->urlQuery->setStrategy($this->updateStrategy);
-        $this->authoritySate &= ~self::HOST_STATE;
-        $this->authoritySate &= ~self::USER_STATE;
-        $this->authoritySate &= ~self::PASSWORD_STATE;
-        $this->relativeUrlState &= ~self::QUERY_STATE;
-        $this->relativeUrlState &= ~self::PATH_STATE;
-        $this->relativeUrlState &= ~self::FRAGMENT_STATE;
+        $this->invalidateState();
     }
 
     /**
@@ -160,6 +167,13 @@ class Url extends AbstractPath
         $this->relativeUrlState = self::RELATIVE_URL_WHOLE;
     }
 
+    private function invalidateState(): void
+    {
+        $this->schemeState = false;
+        $this->authoritySate = 0;
+        $this->relativeUrlState = 0;
+    }
+
     /**
      * @param string $source
      */
@@ -169,12 +183,21 @@ class Url extends AbstractPath
         $this->updateSource();
     }
 
+    /** Parse and validate an encoded URL. Call updateSource() after editing its parts. */
+    public function setSourceParts(string $source): static
+    {
+        $this->parse($source);
+        $this->validateBaseUrlData();
+        return $this;
+    }
+
     /**
      * @return $this
      */
     public function reset(): static
     {
         $this->resetState();
+        $this->relativeForAbsolute = null;
         $this->path->reset();
         $this->urlQuery->reset();
         $this->items = [];
@@ -206,17 +229,28 @@ class Url extends AbstractPath
     {
         $this->reset();
 
-        if (!$data = parse_url($source)) {
+        // parse_url() coerces the port to an integer and rejects more than
+        // five digits. Shorten only a padded decimal port in its input.
+        $input = $source;
+        if (preg_match('~\A[^:/?#]+://([^/?#]*)~', $source, $match)) {
+            $colon = strrpos($match[1], ':');
+            if ($colon !== false) {
+                $port = substr($match[1], $colon + 1);
+                if (strlen($port) > 5 && preg_match('/\A0[0-9]+\z/', $port)) {
+                    $this->assertValidPort($port);
+                    $input = substr_replace($source, ltrim($port, '0'), strlen($match[0]) - strlen($port), strlen($port));
+                }
+            }
+        }
+
+        if (!$data = parse_url($input)) {
             throw new InvalidUrlException(sprintf('Valid url or part of it is expected. $source - %s', $source));
         }
 
-        // parse_url can discard a trailing colon or coerce e.g. "80abc" to 80.
-        if (preg_match('~\A[^:/?#]+://([^/?#]*)~', $source, $match)) {
-            $authority = $match[1];
-            $colon = strrpos($authority, ':');
-            if ($colon !== false && (isset($data['port']) || str_ends_with($authority, ':'))) {
-                $this->assertValidPort(substr($authority, $colon + 1));
-            }
+        // Ignore colons inside user info and IPv6 addresses. Reject a trailing
+        // colon or a token like "80abc" even if parse_url() accepts it.
+        if (isset($port) && (isset($data['port']) || $port === '')) {
+            $this->assertValidPort($port);
         }
 
         if (isset($data['scheme'])) {
@@ -238,7 +272,7 @@ class Url extends AbstractPath
         }
 
         if (isset($data['port'])) {
-            $this->items[self::PORT] = (string)$data['port'];
+            $this->items[self::PORT] = $port ?? (string)$data['port'];
             $this->authoritySate &= ~self::PORT_STATE;
         }
 
@@ -248,7 +282,8 @@ class Url extends AbstractPath
         }
 
         if (isset($data['query'])) {
-            $this->urlQuery->setSource($data['query']);
+            // Finish parsing the URL before invoking the query strategy in updateSource().
+            $this->urlQuery->parse($data['query']);
             $this->relativeUrlState &= ~self::QUERY_STATE;
         }
 
@@ -357,7 +392,11 @@ class Url extends AbstractPath
      */
     public function setArrayPath(array $data): static
     {
-        $this->path->setAll($data);
+        if ($data === []) {
+            $this->path->reset();
+        } else {
+            $this->path->setAll($data);
+        }
         $this->relativeUrlState &= ~self::PATH_STATE;
         return $this;
     }
@@ -367,14 +406,17 @@ class Url extends AbstractPath
     {
         /** @var array<string, mixed> $items */
         $items = parent::getAll();
-        if ($this->path->getAll() !== []) {
-            $items[self::PATH] = $this->path->getAll();
+        $path = $this->path->getAll();
+        if ($path !== []) {
+            $items[self::PATH] = $path;
         }
-        if ($this->path->getSuffix() !== null) {
-            $items[self::SUFFIX] = $this->path->getSuffix();
+        $suffix = $this->path->getSuffix();
+        if ($suffix !== null) {
+            $items[self::SUFFIX] = $suffix;
         }
-        if ($this->urlQuery->getAll() !== []) {
-            $items[self::QUERY] = $this->urlQuery->getAll();
+        $query = $this->urlQuery->getAll();
+        if ($query !== []) {
+            $items[self::QUERY] = $query;
         }
         return $items;
     }
@@ -382,17 +424,13 @@ class Url extends AbstractPath
     /** @param array<string, mixed> $items */
     public function setAll(array $items): void
     {
-        $this->authoritySate &= ~self::HOST_STATE;
-        $this->authoritySate &= ~self::USER_STATE;
-        $this->authoritySate &= ~self::PASSWORD_STATE;
-        $this->relativeUrlState &= ~self::QUERY_STATE;
-        $this->relativeUrlState &= ~self::PATH_STATE;
-        $this->relativeUrlState &= ~self::FRAGMENT_STATE;
-
-        if (empty($items)) {
+        if ($items === []) {
             $this->reset();
             return;
         }
+
+        // A full replacement also clears components omitted by the caller.
+        $this->invalidateState();
 
         $this->items[self::SCHEME] = isset($items[self::SCHEME]) ? (string)$items[self::SCHEME] : '';
         $this->items[self::USER] = isset($items[self::USER]) ? (string)$items[self::USER] : '';
@@ -435,8 +473,8 @@ class Url extends AbstractPath
      */
     public function setQuery(string $queryString): static
     {
-        $this->urlQuery->setSource($queryString);
         $this->relativeUrlState &= ~self::QUERY_STATE;
+        $this->urlQuery->setSource($queryString);
         return $this;
     }
 
@@ -676,10 +714,7 @@ class Url extends AbstractPath
         }
     }
 
-    /**
-     * @inheritDoc
-     */
-    public function updateSource(bool $updateAbsoluteUrl = true, ?string $suffix = null): void
+    private function unlockComponents(bool $updateAbsoluteUrl, ?string $suffix): void
     {
         /** @var array<string, string> $items */
         $items = $this->items;
@@ -688,6 +723,11 @@ class Url extends AbstractPath
         /** @var array<string, mixed> $queryItems */
         $queryItems = $this->urlQuery->getAll();
 
+        // A fresh authority also replaces any port and credentials that a
+        // reused strategy saw on the previous URL.
+        if ($this->authorityUrl === null && isset($items[self::HOST])) {
+            $this->authoritySate = 0;
+        }
         $this->updateStrategy->forceUnlockMethod(
             $this->schemeState,
             $this->authoritySate,
@@ -698,17 +738,31 @@ class Url extends AbstractPath
             $updateAbsoluteUrl,
             $suffix
         );
+    }
 
+    /**
+     * @inheritDoc
+     */
+    public function updateSource(bool $updateAbsoluteUrl = true, ?string $suffix = null): void
+    {
+        if ($this->updateStrategy::class !== DefaultUrlStrategy::class) {
+            $this->unlockComponents($updateAbsoluteUrl, $suffix);
+        }
+
+        // The hook may call setters on this URL as well as change the state flags.
+        /** @var array<string, string> $items */
+        $items = $this->items;
         if ($suffix !== null) {
             $this->setSuffix($suffix);
         }
-        if ($this->authoritySate !== self::AUTHORITY_WHOLE) {
-            $this->authorityUrl = $this->updateStrategy->updateAuthority($items, $this->isIdnToAscii);
-        }
-
         if ($this->authoritySate !== self::AUTHORITY_WHOLE || $this->schemeState === false) {
             $this->validateBaseUrlData();
-            $this->baseUrl = $this->updateStrategy->updateBaseUrl($items, (string)$this->authorityUrl, $this->isIdnToAscii);
+            // Publish both cached parts only after validation and rendering succeed.
+            $authority = $this->authoritySate === self::AUTHORITY_WHOLE
+                ? $this->authorityUrl
+                : $this->updateStrategy->updateAuthority($items, $this->isIdnToAscii);
+            $this->baseUrl = $this->updateStrategy->updateBaseUrl($items, (string)$authority, $this->isIdnToAscii);
+            $this->authorityUrl = $authority;
         }
 
         if (!($this->relativeUrlState & self::QUERY_STATE)) {
@@ -719,7 +773,11 @@ class Url extends AbstractPath
             $this->path->updateSource();
         }
 
-        if ($this->relativeUrlState !== self::RELATIVE_URL_WHOLE) {
+        if (
+            $this->relativeUrlState !== self::RELATIVE_URL_WHOLE
+            || ($this->relativeUrl !== null && $this->relativeForAbsolute !== $updateAbsoluteUrl
+                && $this->updateStrategy::class !== DefaultUrlStrategy::class)
+        ) {
             $this->relativeUrl = $this->updateStrategy->updateRelativeUrl(
                 $items,
                 $this->path,
@@ -728,6 +786,7 @@ class Url extends AbstractPath
                 $this->isIdnToAscii,
                 $suffix
             );
+            $this->relativeForAbsolute = $updateAbsoluteUrl;
         }
         // A previous relative-only update may have already reset the part flags.
         if ($updateAbsoluteUrl) {

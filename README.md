@@ -38,7 +38,7 @@ result using a special `updateSource()` method.
 To install with composer:
 
 ```
-composer require vinogradsoft/compass "^2.0"
+composer require vinogradsoft/compass "^2.1"
 ```
 
 Requires PHP 8.4 or later and the `intl` extension.
@@ -49,10 +49,11 @@ Use `setSource()` for an encoded URL. Pass raw text to `setPath()`, `setSuffix()
 For a slash inside one segment, `setArrayPath(['a/b'])` produces `a%2Fb`.
 `getPath()` returns the encoded path. Use `getAll()` and `setAll()` to transfer the original parts,
 including the query and suffix. A missing suffix in `setAll()` clears the previous one.
+Clearing the path with `setPath('')` or `setArrayPath([])` also clears its suffix.
 
 URL paths retain trailing slashes on nonempty segments. Query keys such as `a.b` and `a_b` remain distinct.
 Use `tag[]=a&tag[]=b` to pass multiple values under one key. A port must contain only decimal digits
-and represent a number from 1 through 65535.
+and represent a number from 1 through 65535. Leading zeros in a valid port are preserved.
 After `updateSource(false)`, `getRelativeUrl()` returns the updated relative URL. Call `updateSource()`
 to refresh the absolute URL.
 
@@ -112,6 +113,7 @@ Parameters can be set using:
 
 - the constructor
 - the `setSource` method
+- the `setSourceParts` method for edits before rendering
 - the `setAll` method
 - methods specific to a particular part of the URL (as shown in the quick start).
 
@@ -127,6 +129,18 @@ $url = new Url('http://grigor:password@vinograd.soft:8080/path/to/resource?query
 
 ```php
 $url->setSource('http://grigor:password@vinograd.soft:8080/path/to/resource?query=value#fragment');
+```
+
+#### **👉 Editing an encoded URL before rendering**
+
+Since Compass 2.1, `setSourceParts()` parses the URL, validates its base and clears the previously rendered strings.
+Call `updateSource()` after your edits to run the strategy on the final values.
+
+```php
+$url->setSourceParts('https://example.test/a%2Fb?page=1#top')
+    ->setParameter('page', 2)
+    ->updateSource();
+echo $url; // https://example.test/a%2Fb?page=2#top
 ```
 
 #### **👉 Using the `setAll` method**
@@ -153,11 +167,8 @@ $url->setScheme('http')->setUser('grigor')->setPassword('password')->setHost('vi
     ->setArrayQuery(['query' => 'value',])->setFragment('fragment');
 ```
 
-In the first two options the suffix is not recognized. In such cases, the suffix must be set using a
-separate `$url->setSuffix(.json);` method, this is the only way you can manage it.
-
-> ❗ The suffix is not parsed since it could be any string and does not have to start with a dot. If you pass a URL with a
-> suffix, it becomes part of the `path`.
+When parsing an encoded URL, Compass keeps any suffix in the path. To manage a suffix separately,
+pass the path without the suffix and call `$url->setSuffix('.json')`.
 
 ### Applying Changes
 
@@ -215,10 +226,13 @@ The implementation of methods can be divided into three levels.
         |http://grigor:password@vinograd.soft:8080/path/to/resource.json?query=value#fragment|
 ```
 
-The third level method `updateAbsoluteUrl()` is always executed; it combines the saved results of the second level
-methods. The second level methods `updateBaseUrl()` and `updateRelativeUrl()` combine the results of the first level. At
-the first level, `updateAuthority()`, `updatePath()` and `updateQuery()` glue the original parts together in their own
-scope.
+Each call to `updateSource(true)` runs `updateAbsoluteUrl()` to combine the base and relative URLs.
+`updateSource(false)` leaves the previous absolute URL intact. A custom strategy can use both the absolute
+URL flag and the IDN setting in `updateRelativeUrl()`. Changing either flag refreshes the cached relative URL
+even if the path, query and fragment stay the same.
+
+After `setAll()` with a nonempty array or a switch to a different strategy, the next `updateSource()` rebuilds all components.
+When a new URL omits the previous port or credentials, `forceUnlockMethod()` also sees those fields as changed.
 
 ### State Manipulation
 
